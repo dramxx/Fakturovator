@@ -1,36 +1,36 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Fakturovator.API.Data;
+using Fakturovator.API.Models;
 using Fakturovator.API.DTOs;
 using Fakturovator.API.Controllers;
-using Fakturovator.API.Services;
-using Moq;
 using Xunit;
 
 namespace Fakturovator.API.Tests.Controllers
 {
     public class DemoControllerTests : IDisposable
     {
-        private readonly Mock<IDemoService> _mockDemoService;
+        private readonly ApplicationDbContext _context;
         private readonly DemoController _controller;
 
         public DemoControllerTests()
         {
-            _mockDemoService = new Mock<IDemoService>();
-            _controller = new DemoController(_mockDemoService.Object);
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+                .Options;
+            _context = new ApplicationDbContext(options);
+            _controller = new DemoController(_context);
         }
 
         [Fact]
         public async Task GetDemos_ReturnsEmptyList_WhenNoDemosExist()
         {
-            // Arrange
-            _mockDemoService.Setup(s => s.GetAllAsync())
-                .ReturnsAsync(new List<DemoDto>());
-
             // Act
             var result = await _controller.GetDemos();
 
             // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
-            var demos = Assert.IsAssignableFrom<IEnumerable<DemoDto>>(okResult.Value);
+            var demos = Assert.IsAssignableFrom<IEnumerable<Demo>>(okResult.Value);
             Assert.Empty(demos);
         }
 
@@ -38,19 +38,16 @@ namespace Fakturovator.API.Tests.Controllers
         public async Task GetDemos_ReturnsDemos_WhenDemosExist()
         {
             // Arrange
-            var demoDtos = new List<DemoDto>
-            {
-                new DemoDto { Id = Guid.NewGuid(), Content = "Test Content", CreatedAt = DateTime.UtcNow }
-            };
-            _mockDemoService.Setup(s => s.GetAllAsync())
-                .ReturnsAsync(demoDtos);
+            var demo = new Demo { Id = Guid.NewGuid(), Content = "Test Content", CreatedAt = DateTime.UtcNow };
+            _context.Demos.Add(demo);
+            await _context.SaveChangesAsync();
 
             // Act
             var result = await _controller.GetDemos();
 
             // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
-            var demos = Assert.IsAssignableFrom<IEnumerable<DemoDto>>(okResult.Value);
+            var demos = Assert.IsAssignableFrom<IEnumerable<Demo>>(okResult.Value);
             Assert.Single(demos);
             Assert.Equal("Test Content", demos.First().Content);
         }
@@ -83,16 +80,13 @@ namespace Fakturovator.API.Tests.Controllers
         {
             // Arrange
             var request = new CreateDemoRequest { Content = "New Demo Content" };
-            var createdDto = new DemoDto { Id = Guid.NewGuid(), Content = "New Demo Content", CreatedAt = DateTime.UtcNow };
-            _mockDemoService.Setup(s => s.CreateAsync(request))
-                .ReturnsAsync(createdDto);
 
             // Act
             var result = await _controller.CreateDemo(request);
 
             // Assert
             var createdAtActionResult = Assert.IsType<CreatedAtActionResult>(result.Result);
-            var createdDemo = Assert.IsType<DemoDto>(createdAtActionResult.Value);
+            var createdDemo = Assert.IsType<Demo>(createdAtActionResult.Value);
             Assert.Equal(request.Content, createdDemo.Content);
             Assert.NotEqual(Guid.Empty, createdDemo.Id);
         }
@@ -114,12 +108,12 @@ namespace Fakturovator.API.Tests.Controllers
         public async Task DeleteDemo_ReturnsNoContent_WhenDemoExists()
         {
             // Arrange
-            var demoId = Guid.NewGuid();
-            _mockDemoService.Setup(s => s.DeleteAsync(demoId))
-                .ReturnsAsync(true);
+            var demo = new Demo { Id = Guid.NewGuid(), Content = "Test", CreatedAt = DateTime.UtcNow };
+            _context.Demos.Add(demo);
+            await _context.SaveChangesAsync();
 
             // Act
-            var result = await _controller.DeleteDemo(demoId);
+            var result = await _controller.DeleteDemo(demo.Id);
 
             // Assert
             Assert.IsType<NoContentResult>(result);
@@ -130,8 +124,6 @@ namespace Fakturovator.API.Tests.Controllers
         {
             // Arrange
             var demoId = Guid.NewGuid();
-            _mockDemoService.Setup(s => s.DeleteAsync(demoId))
-                .ReturnsAsync(false);
 
             // Act
             var result = await _controller.DeleteDemo(demoId);
@@ -142,6 +134,8 @@ namespace Fakturovator.API.Tests.Controllers
 
         public void Dispose()
         {
+            _context.Database.EnsureDeleted();
+            _context.Dispose();
         }
     }
 }

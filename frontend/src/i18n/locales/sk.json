@@ -18,6 +18,12 @@
     },
     "invoices": {
       "title": "Faktúry.",
+      "addButton": "Vytvoriť faktúru",
+      "createTitle": "Vytvoriť faktúru",
+      "editTitle": "Upraviť faktúru",
+      "empty": "Zatiaľ žiadne faktúry. Vytvorte svoju prvú faktúru.",
+      "deleteTitle": "Vymazať faktúru",
+      "deleteMessage": "Ste si istý, že chcete vymazať túto faktúru? Táto akcia sa nedá vrátiť späť.",
       "tableHeaders": {
         "id": "ID Faktúry",
         "client": "Klient",
@@ -32,10 +38,22 @@
       }
     },
     "companies": {
-      "title": "Firmy."
+      "title": "Firmy.",
+      "addButton": "Pridať firmu",
+      "createTitle": "Pridať firmu",
+      "editTitle": "Upraviť firmu",
+      "empty": "Zatiaľ žiadne firmy. Pridajte svoju prvú firmu.",
+      "deleteTitle": "Vymazať firmu",
+      "deleteMessage": "Ste si istý, že chcete vymazať túto firmu? Táto akcia sa nedá vrátiť späť."
     },
     "clients": {
-      "title": "Klienti."
+      "title": "Klienti.",
+      "addButton": "Pridať klienta",
+      "createTitle": "Pridať klienta",
+      "editTitle": "Upraviť klienta",
+      "empty": "Zatiaľ žiadni klienti. Pridajte svojho prvého klienta.",
+      "deleteTitle": "Vymazať klienta",
+      "deleteMessage": "Ste si istý, že chcete vymazať tohto klienta? Táto akcia sa nedá vrátiť späť."
     },
     "settings": {
       "title": "Nastavenia."
