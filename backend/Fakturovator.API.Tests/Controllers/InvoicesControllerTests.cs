@@ -5,6 +5,7 @@ using Fakturovator.API.DTOs;
 using Fakturovator.API.Data;
 using Fakturovator.API.Models;
 using Xunit;
+using System.Security.Claims;
 
 namespace Fakturovator.API.Tests.Controllers
 {
@@ -20,20 +21,24 @@ namespace Fakturovator.API.Tests.Controllers
                 .Options;
             _context = new ApplicationDbContext(options);
             _controller = new InvoicesController(_context);
+            SetUserId(1);
+        }
+
+        private void SetUserId(int userId)
+        {
+            var claims = new[] { new Claim(ClaimTypes.NameIdentifier, userId.ToString()) };
+            var identity = new ClaimsIdentity(claims, "TestAuth");
+            var principal = new ClaimsPrincipal(identity);
+            _controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = principal }
+            };
         }
 
         private async Task SetupTestData()
         {
-            var company = new Company
-            {
-                BusinessName = "Test Company",
-                Email = "company@test.com"
-            };
-            var client = new Client
-            {
-                BusinessName = "Test Client",
-                Email = "client@test.com"
-            };
+            var company = new Company { BusinessName = "Test Company", Email = "company@test.com", UserId = 1 };
+            var client = new Client { BusinessName = "Test Client", Email = "client@test.com", UserId = 1 };
             _context.Companies.Add(company);
             _context.Clients.Add(client);
             await _context.SaveChangesAsync();
@@ -42,10 +47,7 @@ namespace Fakturovator.API.Tests.Controllers
         [Fact]
         public async Task GetInvoices_ReturnsEmptyList_WhenNoInvoicesExist()
         {
-            // Act
             var result = await _controller.GetInvoices();
-
-            // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             var invoices = Assert.IsAssignableFrom<IEnumerable<InvoiceResponse>>(okResult.Value);
             Assert.Empty(invoices);
@@ -54,7 +56,6 @@ namespace Fakturovator.API.Tests.Controllers
         [Fact]
         public async Task GetInvoices_ReturnsInvoices_WhenInvoicesExist()
         {
-            // Arrange
             await SetupTestData();
             var company = await _context.Companies.FirstAsync();
             var client = await _context.Clients.FirstAsync();
@@ -66,15 +67,13 @@ namespace Fakturovator.API.Tests.Controllers
                 InvoiceNumber = "INV-001",
                 InvoiceType = "Invoice",
                 DateOfIssue = DateTime.UtcNow,
-                Currency = "EUR"
+                Currency = "EUR",
+                UserId = 1
             };
             _context.Invoices.Add(invoice);
             await _context.SaveChangesAsync();
 
-            // Act
             var result = await _controller.GetInvoices();
-
-            // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             var invoices = Assert.IsAssignableFrom<IEnumerable<InvoiceResponse>>(okResult.Value);
             Assert.Single(invoices);
@@ -84,17 +83,13 @@ namespace Fakturovator.API.Tests.Controllers
         [Fact]
         public async Task GetInvoice_ReturnsNotFound_WhenInvoiceDoesNotExist()
         {
-            // Act
             var result = await _controller.GetInvoice(999);
-
-            // Assert
             Assert.IsType<NotFoundResult>(result.Result);
         }
 
         [Fact]
         public async Task GetInvoice_ReturnsInvoice_WithCalculatedTotals()
         {
-            // Arrange
             await SetupTestData();
             var company = await _context.Companies.FirstAsync();
             var client = await _context.Clients.FirstAsync();
@@ -106,7 +101,8 @@ namespace Fakturovator.API.Tests.Controllers
                 InvoiceNumber = "INV-002",
                 InvoiceType = "Invoice",
                 DateOfIssue = DateTime.UtcNow,
-                Currency = "EUR"
+                Currency = "EUR",
+                UserId = 1
             };
             invoice.Items.Add(new InvoiceItem
             {
@@ -119,23 +115,19 @@ namespace Fakturovator.API.Tests.Controllers
             _context.Invoices.Add(invoice);
             await _context.SaveChangesAsync();
 
-            // Act
             var result = await _controller.GetInvoice(invoice.Id);
-
-            // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             var invoiceResponse = Assert.IsType<InvoiceResponse>(okResult.Value);
             Assert.Equal("INV-002", invoiceResponse.InvoiceNumber);
             Assert.Single(invoiceResponse.Items);
-            Assert.Equal(200, invoiceResponse.Subtotal); // 2 * 100
-            Assert.Equal(40, invoiceResponse.TotalVat); // 200 * 20%
-            Assert.Equal(240, invoiceResponse.TotalWithVat); // 200 + 40
+            Assert.Equal(200, invoiceResponse.Subtotal);
+            Assert.Equal(40, invoiceResponse.TotalVat);
+            Assert.Equal(240, invoiceResponse.TotalWithVat);
         }
 
         [Fact]
         public async Task CreateInvoice_ReturnsCreatedInvoice_WhenRequestIsValid()
         {
-            // Arrange
             await SetupTestData();
             var company = await _context.Companies.FirstAsync();
             var client = await _context.Clients.FirstAsync();
@@ -161,10 +153,7 @@ namespace Fakturovator.API.Tests.Controllers
                 }
             };
 
-            // Act
             var result = await _controller.CreateInvoice(request);
-
-            // Assert
             var createdResult = Assert.IsType<CreatedAtActionResult>(result.Result);
             var invoiceResponse = Assert.IsType<InvoiceResponse>(createdResult.Value);
             Assert.Equal("INV-003", invoiceResponse.InvoiceNumber);
@@ -174,7 +163,6 @@ namespace Fakturovator.API.Tests.Controllers
         [Fact]
         public async Task UpdateInvoice_ReturnsUpdatedInvoice_WhenRequestIsValid()
         {
-            // Arrange
             await SetupTestData();
             var company = await _context.Companies.FirstAsync();
             var client = await _context.Clients.FirstAsync();
@@ -186,7 +174,8 @@ namespace Fakturovator.API.Tests.Controllers
                 InvoiceNumber = "INV-004",
                 InvoiceType = "Invoice",
                 DateOfIssue = DateTime.UtcNow,
-                Currency = "EUR"
+                Currency = "EUR",
+                UserId = 1
             };
             _context.Invoices.Add(invoice);
             await _context.SaveChangesAsync();
@@ -212,10 +201,7 @@ namespace Fakturovator.API.Tests.Controllers
                 }
             };
 
-            // Act
             var result = await _controller.UpdateInvoice(invoice.Id, request);
-
-            // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             var invoiceResponse = Assert.IsType<InvoiceResponse>(okResult.Value);
             Assert.Equal("INV-004-UPDATED", invoiceResponse.InvoiceNumber);
@@ -225,7 +211,6 @@ namespace Fakturovator.API.Tests.Controllers
         [Fact]
         public async Task UpdateInvoice_ReturnsNotFound_WhenInvoiceDoesNotExist()
         {
-            // Arrange
             await SetupTestData();
             var company = await _context.Companies.FirstAsync();
             var client = await _context.Clients.FirstAsync();
@@ -239,17 +224,13 @@ namespace Fakturovator.API.Tests.Controllers
                 Items = new List<CreateInvoiceItemRequest>()
             };
 
-            // Act
             var result = await _controller.UpdateInvoice(999, request);
-
-            // Assert
             Assert.IsType<NotFoundResult>(result.Result);
         }
 
         [Fact]
         public async Task DeleteInvoice_ReturnsNoContent_WhenInvoiceExists()
         {
-            // Arrange
             await SetupTestData();
             var company = await _context.Companies.FirstAsync();
             var client = await _context.Clients.FirstAsync();
@@ -260,16 +241,14 @@ namespace Fakturovator.API.Tests.Controllers
                 CustomerClientId = client.Id,
                 InvoiceNumber = "INV-005",
                 DateOfIssue = DateTime.UtcNow,
-                Currency = "EUR"
+                Currency = "EUR",
+                UserId = 1
             };
             _context.Invoices.Add(invoice);
             await _context.SaveChangesAsync();
             var invoiceId = invoice.Id;
 
-            // Act
             var result = await _controller.DeleteInvoice(invoiceId);
-
-            // Assert
             Assert.IsType<NoContentResult>(result);
             Assert.Empty(_context.Invoices);
         }
@@ -277,16 +256,10 @@ namespace Fakturovator.API.Tests.Controllers
         [Fact]
         public async Task DeleteInvoice_ReturnsNotFound_WhenInvoiceDoesNotExist()
         {
-            // Act
             var result = await _controller.DeleteInvoice(999);
-
-            // Assert
             Assert.IsType<NotFoundResult>(result);
         }
 
-        public void Dispose()
-        {
-            _context.Dispose();
-        }
+        public void Dispose() => _context.Dispose();
     }
 }

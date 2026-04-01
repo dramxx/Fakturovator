@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Fakturovator.API.Data;
@@ -8,7 +9,8 @@ namespace Fakturovator.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class ClientsController : ControllerBase
+[Authorize]
+public class ClientsController : AuthorizedControllerBase
 {
     private readonly ApplicationDbContext _context;
 
@@ -20,7 +22,9 @@ public class ClientsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ClientResponse>>> GetClients()
     {
+        var userId = GetUserId();
         var clients = await _context.Clients
+            .Where(c => c.UserId == userId)
             .OrderByDescending(c => c.CreatedAt)
             .ToListAsync();
 
@@ -30,7 +34,8 @@ public class ClientsController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<ClientResponse>> GetClient(int id)
     {
-        var client = await _context.Clients.FindAsync(id);
+        var userId = GetUserId();
+        var client = await _context.Clients.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
 
         if (client == null)
         {
@@ -43,6 +48,7 @@ public class ClientsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ClientResponse>> CreateClient([FromBody] CreateClientRequest request)
     {
+        var userId = GetUserId();
         var client = new Client
         {
             BusinessName = request.BusinessName,
@@ -67,7 +73,8 @@ public class ClientsController : ControllerBase
             DefaultLanguage = request.DefaultLanguage,
             DefaultCurrency = request.DefaultCurrency,
             NoteAboveItems = request.NoteAboveItems,
-            NoteBelowItems = request.NoteBelowItems
+            NoteBelowItems = request.NoteBelowItems,
+            UserId = userId
         };
 
         _context.Clients.Add(client);
@@ -79,7 +86,8 @@ public class ClientsController : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult<ClientResponse>> UpdateClient(int id, [FromBody] UpdateClientRequest request)
     {
-        var client = await _context.Clients.FindAsync(id);
+        var userId = GetUserId();
+        var client = await _context.Clients.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
 
         if (client == null)
         {
@@ -119,7 +127,8 @@ public class ClientsController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteClient(int id)
     {
-        var client = await _context.Clients.FindAsync(id);
+        var userId = GetUserId();
+        var client = await _context.Clients.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
 
         if (client == null)
         {

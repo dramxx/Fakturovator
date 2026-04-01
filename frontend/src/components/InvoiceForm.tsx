@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -162,13 +162,20 @@ const InvoiceForm = ({ open, onClose, onSubmit, invoice, companies, clients, isE
   };
 
   const handleSubmit = () => {
+    const supplierId = parseInt(formData.supplierCompanyId);
+    const clientId = parseInt(formData.customerClientId);
+
+    if (isNaN(supplierId) || isNaN(clientId)) {
+      return;
+    }
+
     const submitData = {
       ...formData,
       dateOfIssue: formData.dateOfIssue ? new Date(formData.dateOfIssue) : new Date(),
       dateOfDelivery: formData.dateOfDelivery ? new Date(formData.dateOfDelivery) : null,
       dueDate: formData.dueDate ? new Date(formData.dueDate) : null,
-      supplierCompanyId: parseInt(formData.supplierCompanyId),
-      customerClientId: parseInt(formData.customerClientId),
+      supplierCompanyId: supplierId,
+      customerClientId: clientId,
       alreadyPaid: parseFloat(String(formData.alreadyPaid)) || 0,
       discountPercent: parseFloat(String(formData.discountPercent)) || 0,
       items: formData.items.map(item => ({
@@ -207,7 +214,7 @@ const InvoiceForm = ({ open, onClose, onSubmit, invoice, companies, clients, isE
     };
   };
 
-  const totals = calculateTotals();
+  const totals = useMemo(calculateTotals, [formData.items, formData.discountPercent]);
 
   const invoiceTypes = ['Invoice', 'Proforma', 'Credit note', 'Advance invoice'];
   const currencies = ['EUR', 'USD', 'CZK', 'GBP'];

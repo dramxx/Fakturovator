@@ -1,41 +1,28 @@
-import axios from 'axios';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNotification } from '../context/NotificationContext';
 import { INVOICES_QUERY_KEY, Invoice, CreateInvoiceRequest, UpdateInvoiceRequest } from '../types';
+import apiClient from './apiClient';
 
-const apiClient = axios.create({
-  baseURL: '/api',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
-
-// API functions
 const fetchInvoices = async (): Promise<Invoice[]> => {
-  const { data } = await apiClient.get<Invoice[]>('/invoices');
-  return data;
+  return apiClient.get<Invoice[]>('/invoices');
 };
 
 const fetchInvoice = async (id: number): Promise<Invoice> => {
-  const { data } = await apiClient.get<Invoice>(`/invoices/${id}`);
-  return data;
+  return apiClient.get<Invoice>(`/invoices/${id}`);
 };
 
 const createInvoice = async (invoice: CreateInvoiceRequest): Promise<Invoice> => {
-  const { data } = await apiClient.post<Invoice>('/invoices', invoice);
-  return data;
+  return apiClient.post<Invoice>('/invoices', invoice);
 };
 
 const updateInvoice = async ({ id, ...invoice }: UpdateInvoiceRequest & { id: number }): Promise<Invoice> => {
-  const { data } = await apiClient.put<Invoice>(`/invoices/${id}`, invoice);
-  return data;
+  return apiClient.put<Invoice>(`/invoices/${id}`, invoice);
 };
 
 const deleteInvoice = async (id: number): Promise<void> => {
-  await apiClient.delete(`/invoices/${id}`);
+  return apiClient.delete(`/invoices/${id}`);
 };
 
-// Mutation wrapper with notifications
 const withNotification = <TData, TVariables>(
   mutationFn: (variables: TVariables) => Promise<TData>,
   options: { successMessage?: string; invalidateQueries?: string[] }
@@ -62,7 +49,6 @@ const withNotification = <TData, TVariables>(
   };
 };
 
-// Hooks
 export const useInvoices = () => {
   return useQuery({
     queryKey: [INVOICES_QUERY_KEY],

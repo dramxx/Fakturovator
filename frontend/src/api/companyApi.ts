@@ -1,41 +1,28 @@
-import axios from 'axios';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNotification } from '../context/NotificationContext';
 import { COMPANIES_QUERY_KEY, Company, CreateCompanyRequest, UpdateCompanyRequest } from '../types';
+import apiClient from './apiClient';
 
-const apiClient = axios.create({
-  baseURL: '/api',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
-
-// API functions
 const fetchCompanies = async (): Promise<Company[]> => {
-  const { data } = await apiClient.get<Company[]>('/companies');
-  return data;
+  return apiClient.get<Company[]>('/companies');
 };
 
 const fetchCompany = async (id: number): Promise<Company> => {
-  const { data } = await apiClient.get<Company>(`/companies/${id}`);
-  return data;
+  return apiClient.get<Company>(`/companies/${id}`);
 };
 
 const createCompany = async (company: CreateCompanyRequest): Promise<Company> => {
-  const { data } = await apiClient.post<Company>('/companies', company);
-  return data;
+  return apiClient.post<Company>('/companies', company);
 };
 
 const updateCompany = async ({ id, ...company }: UpdateCompanyRequest & { id: number }): Promise<Company> => {
-  const { data } = await apiClient.put<Company>(`/companies/${id}`, company);
-  return data;
+  return apiClient.put<Company>(`/companies/${id}`, company);
 };
 
 const deleteCompany = async (id: number): Promise<void> => {
-  await apiClient.delete(`/companies/${id}`);
+  return apiClient.delete(`/companies/${id}`);
 };
 
-// Mutation wrapper with notifications
 const withNotification = <TData, TVariables>(
   mutationFn: (variables: TVariables) => Promise<TData>,
   options: { successMessage?: string; invalidateQueries?: string[] }
@@ -62,7 +49,6 @@ const withNotification = <TData, TVariables>(
   };
 };
 
-// Hooks
 export const useCompanies = () => {
   return useQuery({
     queryKey: [COMPANIES_QUERY_KEY],

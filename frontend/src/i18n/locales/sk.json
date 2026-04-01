@@ -2,12 +2,37 @@
   "app": {
     "name": "FAKTUROVATOR"
   },
+  "auth": {
+    "signIn": "Prihlásiť",
+    "signUp": "Registrovať",
+    "login": "Prihlásiť",
+    "logout": "Odhlásiť",
+    "email": "Email",
+    "password": "Heslo",
+    "confirmPassword": "Potvrdiť heslo",
+    "loginSubtitle": "Zadajte svoje údaje pre prístup k faktúram",
+    "registerSubtitle": "Registrujte sa a začnite spravovať faktúry",
+    "signingIn": "Prihlasujem...",
+    "creatingAccount": "Vytváram účet...",
+    "createAccount": "Vytvoriť účet",
+    "register": "Registrovať",
+    "noAccount": "Nemáte účet?",
+    "registerHere": "Registrovať sa",
+    "alreadyHaveAccount": "Už máte účet?",
+    "signInHere": "Prihlásiť sa",
+    "loginFailed": "Prihlásenie zlyhalo",
+    "registerFailed": "Registrácia zlyhala",
+    "passwordMismatch": "Heslá sa nezhodujú",
+    "passwordTooShort": "Heslo musí mať aspoň 8 znakov",
+    "passwordRequirements": "Heslo musí obsahovať veľké, malé písmená a čísla"
+  },
   "navigation": {
     "invoices": "Moje Faktúry",
     "companies": "Moje Firmy",
     "clients": "Moji Klienti",
     "settings": "Nastavenia",
-    "apiTest": "API test"
+    "apiTest": "API test",
+    "login": "Prihlásiť"
   },
   "settings": {
     "language": "Jazyk"

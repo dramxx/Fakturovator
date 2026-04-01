@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Fakturovator.API.Data;
@@ -8,7 +9,8 @@ namespace Fakturovator.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class CompaniesController : ControllerBase
+[Authorize]
+public class CompaniesController : AuthorizedControllerBase
 {
     private readonly ApplicationDbContext _context;
 
@@ -20,7 +22,9 @@ public class CompaniesController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<CompanyResponse>>> GetCompanies()
     {
+        var userId = GetUserId();
         var companies = await _context.Companies
+            .Where(c => c.UserId == userId)
             .OrderByDescending(c => c.CreatedAt)
             .ToListAsync();
 
@@ -30,7 +34,8 @@ public class CompaniesController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<CompanyResponse>> GetCompany(int id)
     {
-        var company = await _context.Companies.FindAsync(id);
+        var userId = GetUserId();
+        var company = await _context.Companies.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
 
         if (company == null)
         {
@@ -43,6 +48,7 @@ public class CompaniesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<CompanyResponse>> CreateCompany([FromBody] CreateCompanyRequest request)
     {
+        var userId = GetUserId();
         var company = new Company
         {
             BusinessName = request.BusinessName,
@@ -61,7 +67,8 @@ public class CompaniesController : ControllerBase
             NoteAboveItems = request.NoteAboveItems,
             NoteBelowItems = request.NoteBelowItems,
             IssuedBy = request.IssuedBy,
-            Details = request.Details
+            Details = request.Details,
+            UserId = userId
         };
 
         _context.Companies.Add(company);
@@ -73,7 +80,8 @@ public class CompaniesController : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult<CompanyResponse>> UpdateCompany(int id, [FromBody] UpdateCompanyRequest request)
     {
-        var company = await _context.Companies.FindAsync(id);
+        var userId = GetUserId();
+        var company = await _context.Companies.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
 
         if (company == null)
         {
@@ -107,7 +115,8 @@ public class CompaniesController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteCompany(int id)
     {
-        var company = await _context.Companies.FindAsync(id);
+        var userId = GetUserId();
+        var company = await _context.Companies.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
 
         if (company == null)
         {

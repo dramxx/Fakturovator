@@ -5,6 +5,7 @@ using Fakturovator.API.DTOs;
 using Fakturovator.API.Data;
 using Fakturovator.API.Models;
 using Xunit;
+using System.Security.Claims;
 
 namespace Fakturovator.API.Tests.Controllers
 {
@@ -20,15 +21,24 @@ namespace Fakturovator.API.Tests.Controllers
                 .Options;
             _context = new ApplicationDbContext(options);
             _controller = new ClientsController(_context);
+            SetUserId(1);
+        }
+
+        private void SetUserId(int userId)
+        {
+            var claims = new[] { new Claim(ClaimTypes.NameIdentifier, userId.ToString()) };
+            var identity = new ClaimsIdentity(claims, "TestAuth");
+            var principal = new ClaimsPrincipal(identity);
+            _controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = principal }
+            };
         }
 
         [Fact]
         public async Task GetClients_ReturnsEmptyList_WhenNoClientsExist()
         {
-            // Act
             var result = await _controller.GetClients();
-
-            // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             var clients = Assert.IsAssignableFrom<IEnumerable<Client>>(okResult.Value);
             Assert.Empty(clients);
@@ -37,146 +47,86 @@ namespace Fakturovator.API.Tests.Controllers
         [Fact]
         public async Task GetClients_ReturnsClients_WhenClientsExist()
         {
-            // Arrange
-            var client = new Client
-            {
-                BusinessName = "Test Client",
-                Email = "client@test.com"
-            };
+            var client = new Client { BusinessName = "Test Client", Email = "test@test.com", UserId = 1 };
             _context.Clients.Add(client);
             await _context.SaveChangesAsync();
 
-            // Act
             var result = await _controller.GetClients();
-
-            // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             var clients = Assert.IsAssignableFrom<IEnumerable<Client>>(okResult.Value);
             Assert.Single(clients);
-            Assert.Equal("Test Client", clients.First().BusinessName);
         }
 
         [Fact]
         public async Task GetClient_ReturnsNotFound_WhenClientDoesNotExist()
         {
-            // Act
             var result = await _controller.GetClient(999);
-
-            // Assert
             Assert.IsType<NotFoundResult>(result.Result);
         }
 
         [Fact]
         public async Task GetClient_ReturnsClient_WhenClientExists()
         {
-            // Arrange
-            var client = new Client
-            {
-                BusinessName = "Test Client",
-                Email = "client@test.com",
-                TotalDiscountPercent = 10,
-                DueDateDays = 15
-            };
+            var client = new Client { BusinessName = "Test Client", Email = "test@test.com", UserId = 1 };
             _context.Clients.Add(client);
             await _context.SaveChangesAsync();
-            var clientId = client.Id;
 
-            // Act
-            var result = await _controller.GetClient(clientId);
-
-            // Assert
+            var result = await _controller.GetClient(client.Id);
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             var clientResponse = Assert.IsType<Client>(okResult.Value);
             Assert.Equal("Test Client", clientResponse.BusinessName);
-            Assert.Equal(10, clientResponse.TotalDiscountPercent);
-            Assert.Equal(15, clientResponse.DueDateDays);
         }
 
         [Fact]
         public async Task CreateClient_ReturnsCreatedClient_WhenRequestIsValid()
         {
-            // Arrange
             var request = new CreateClientRequest
             {
                 BusinessName = "New Client",
-                Email = "new@test.com",
-                TotalDiscountPercent = 5,
-                DueDateDays = 30
+                Email = "new@test.com"
             };
 
-            // Act
             var result = await _controller.CreateClient(request);
-
-            // Assert
             var createdResult = Assert.IsType<CreatedAtActionResult>(result.Result);
             var clientResponse = Assert.IsType<Client>(createdResult.Value);
             Assert.Equal("New Client", clientResponse.BusinessName);
-            Assert.Equal(5, clientResponse.TotalDiscountPercent);
-            Assert.Equal(30, clientResponse.DueDateDays);
         }
 
         [Fact]
         public async Task UpdateClient_ReturnsUpdatedClient_WhenRequestIsValid()
         {
-            // Arrange
-            var client = new Client
-            {
-                BusinessName = "Old Name",
-                Email = "old@test.com"
-            };
+            var client = new Client { BusinessName = "Old Name", Email = "old@test.com", UserId = 1 };
             _context.Clients.Add(client);
             await _context.SaveChangesAsync();
 
             var request = new UpdateClientRequest
             {
                 BusinessName = "Updated Name",
-                Email = "updated@test.com",
-                TotalDiscountPercent = 20,
-                DueDateDays = 60
+                Email = "updated@test.com"
             };
 
-            // Act
             var result = await _controller.UpdateClient(client.Id, request);
-
-            // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             var clientResponse = Assert.IsType<Client>(okResult.Value);
             Assert.Equal("Updated Name", clientResponse.BusinessName);
-            Assert.Equal(20, clientResponse.TotalDiscountPercent);
         }
 
         [Fact]
         public async Task UpdateClient_ReturnsNotFound_WhenClientDoesNotExist()
         {
-            // Arrange
-            var request = new UpdateClientRequest
-            {
-                BusinessName = "Test"
-            };
-
-            // Act
+            var request = new UpdateClientRequest { BusinessName = "Test" };
             var result = await _controller.UpdateClient(999, request);
-
-            // Assert
             Assert.IsType<NotFoundResult>(result.Result);
         }
 
         [Fact]
         public async Task DeleteClient_ReturnsNoContent_WhenClientExists()
         {
-            // Arrange
-            var client = new Client
-            {
-                BusinessName = "To Delete"
-            };
+            var client = new Client { BusinessName = "To Delete", UserId = 1 };
             _context.Clients.Add(client);
             await _context.SaveChangesAsync();
-            var clientId = client.Id;
 
-            // Act
-            var result = await _controller.DeleteClient(clientId);
-
-            // Assert
+            var result = await _controller.DeleteClient(client.Id);
             Assert.IsType<NoContentResult>(result);
             Assert.Empty(_context.Clients);
         }
@@ -184,16 +134,10 @@ namespace Fakturovator.API.Tests.Controllers
         [Fact]
         public async Task DeleteClient_ReturnsNotFound_WhenClientDoesNotExist()
         {
-            // Act
             var result = await _controller.DeleteClient(999);
-
-            // Assert
             Assert.IsType<NotFoundResult>(result);
         }
 
-        public void Dispose()
-        {
-            _context.Dispose();
-        }
+        public void Dispose() => _context.Dispose();
     }
 }

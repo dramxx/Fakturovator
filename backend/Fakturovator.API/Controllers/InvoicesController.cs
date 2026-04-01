@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Fakturovator.API.Data;
@@ -8,7 +9,8 @@ namespace Fakturovator.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class InvoicesController : ControllerBase
+[Authorize]
+public class InvoicesController : AuthorizedControllerBase
 {
     private readonly ApplicationDbContext _context;
 
@@ -20,7 +22,9 @@ public class InvoicesController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<InvoiceResponse>>> GetInvoices()
     {
+        var userId = GetUserId();
         var invoices = await _context.Invoices
+            .Where(i => i.UserId == userId)
             .Include(i => i.SupplierCompany)
             .Include(i => i.CustomerClient)
             .Include(i => i.Items)
@@ -33,11 +37,13 @@ public class InvoicesController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<InvoiceResponse>> GetInvoice(int id)
     {
+        var userId = GetUserId();
         var invoice = await _context.Invoices
+            .Where(i => i.Id == id && i.UserId == userId)
             .Include(i => i.SupplierCompany)
             .Include(i => i.CustomerClient)
             .Include(i => i.Items)
-            .FirstOrDefaultAsync(i => i.Id == id);
+            .FirstOrDefaultAsync();
 
         if (invoice == null)
         {
@@ -50,6 +56,30 @@ public class InvoicesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<InvoiceResponse>> CreateInvoice([FromBody] CreateInvoiceRequest request)
     {
+        var userId = GetUserId();
+
+        // Validate invoice number is unique for this user
+        var existingInvoice = await _context.Invoices
+            .FirstOrDefaultAsync(i => i.InvoiceNumber == request.InvoiceNumber && i.UserId == userId);
+        if (existingInvoice != null)
+            return BadRequest(new { message = "Invoice number already exists" });
+
+        // Validate at least one item
+        if (request.Items == null || request.Items.Count == 0)
+            return BadRequest(new { message = "At least one invoice item is required" });
+
+        // Validate company belongs to user
+        var company = await _context.Companies
+            .FirstOrDefaultAsync(c => c.Id == request.SupplierCompanyId && c.UserId == userId);
+        if (company == null)
+            return BadRequest(new { message = "Invalid supplier company" });
+
+        // Validate client belongs to user
+        var client = await _context.Clients
+            .FirstOrDefaultAsync(c => c.Id == request.CustomerClientId && c.UserId == userId);
+        if (client == null)
+            return BadRequest(new { message = "Invalid customer client" });
+
         var invoice = new Invoice
         {
             SupplierCompanyId = request.SupplierCompanyId,
@@ -73,7 +103,8 @@ public class InvoicesController : ControllerBase
             InternalNote = request.InternalNote,
             IssuedBy = request.IssuedBy,
             Labels = request.Labels,
-            InvoiceStyle = request.InvoiceStyle
+            InvoiceStyle = request.InvoiceStyle,
+            UserId = userId
         };
 
         foreach (var item in request.Items)
@@ -103,14 +134,28 @@ public class InvoicesController : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult<InvoiceResponse>> UpdateInvoice(int id, [FromBody] UpdateInvoiceRequest request)
     {
+        var userId = GetUserId();
         var invoice = await _context.Invoices
+            .Where(i => i.Id == id && i.UserId == userId)
             .Include(i => i.Items)
-            .FirstOrDefaultAsync(i => i.Id == id);
+            .FirstOrDefaultAsync();
 
         if (invoice == null)
         {
             return NotFound();
         }
+
+        // Validate company belongs to user
+        var company = await _context.Companies
+            .FirstOrDefaultAsync(c => c.Id == request.SupplierCompanyId && c.UserId == userId);
+        if (company == null)
+            return BadRequest(new { message = "Invalid supplier company" });
+
+        // Validate client belongs to user
+        var client = await _context.Clients
+            .FirstOrDefaultAsync(c => c.Id == request.CustomerClientId && c.UserId == userId);
+        if (client == null)
+            return BadRequest(new { message = "Invalid customer client" });
 
         invoice.SupplierCompanyId = request.SupplierCompanyId;
         invoice.CustomerClientId = request.CustomerClientId;
@@ -164,9 +209,11 @@ public class InvoicesController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteInvoice(int id)
     {
+        var userId = GetUserId();
         var invoice = await _context.Invoices
+            .Where(i => i.Id == id && i.UserId == userId)
             .Include(i => i.Items)
-            .FirstOrDefaultAsync(i => i.Id == id);
+            .FirstOrDefaultAsync();
 
         if (invoice == null)
         {

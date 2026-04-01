@@ -1,41 +1,28 @@
-import axios from 'axios';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNotification } from '../context/NotificationContext';
 import { CLIENTS_QUERY_KEY, Client, CreateClientRequest, UpdateClientRequest } from '../types';
+import apiClient from './apiClient';
 
-const apiClient = axios.create({
-  baseURL: '/api',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
-
-// API functions
 const fetchClients = async (): Promise<Client[]> => {
-  const { data } = await apiClient.get<Client[]>('/clients');
-  return data;
+  return apiClient.get<Client[]>('/clients');
 };
 
 const fetchClient = async (id: number): Promise<Client> => {
-  const { data } = await apiClient.get<Client>(`/clients/${id}`);
-  return data;
+  return apiClient.get<Client>(`/clients/${id}`);
 };
 
 const createClient = async (client: CreateClientRequest): Promise<Client> => {
-  const { data } = await apiClient.post<Client>('/clients', client);
-  return data;
+  return apiClient.post<Client>('/clients', client);
 };
 
 const updateClient = async ({ id, ...client }: UpdateClientRequest & { id: number }): Promise<Client> => {
-  const { data } = await apiClient.put<Client>(`/clients/${id}`, client);
-  return data;
+  return apiClient.put<Client>(`/clients/${id}`, client);
 };
 
 const deleteClient = async (id: number): Promise<void> => {
-  await apiClient.delete(`/clients/${id}`);
+  return apiClient.delete(`/clients/${id}`);
 };
 
-// Mutation wrapper with notifications
 const withNotification = <TData, TVariables>(
   mutationFn: (variables: TVariables) => Promise<TData>,
   options: { successMessage?: string; invalidateQueries?: string[] }
@@ -62,7 +49,6 @@ const withNotification = <TData, TVariables>(
   };
 };
 
-// Hooks
 export const useClients = () => {
   return useQuery({
     queryKey: [CLIENTS_QUERY_KEY],
